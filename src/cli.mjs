@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { isUtf8 } from 'node:buffer';
 import { existsSync, readFileSync } from 'node:fs';
 import { columnas } from './columnas.mjs';
 import { gastosDeCsv } from './csv.mjs';
@@ -31,9 +32,11 @@ function ejecutar() {
     }
     case 'importar': {
       const [ruta] = datos;
-      if (!ruta) throw new Error('Uso: gastos importar <archivo.csv>');
+      if (!ruta || datos.length > 1) throw new Error('Uso: gastos importar <archivo.csv>');
       if (!existsSync(ruta)) throw new Error(`No existe el archivo: ${ruta}`);
-      const nuevos = gastosDeCsv(readFileSync(ruta, 'utf8'));
+      const contenido = readFileSync(ruta);
+      if (!isUtf8(contenido)) throw new Error(`El archivo no está en UTF-8: ${ruta}`);
+      const nuevos = gastosDeCsv(contenido.toString());
       agregar(archivo, ...nuevos);
       console.log(`Importados: ${nuevos.length} ${nuevos.length === 1 ? 'gasto' : 'gastos'}`);
       break;

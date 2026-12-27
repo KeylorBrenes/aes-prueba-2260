@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# BUG-006: importar una carpeta (o un enlace a una) lo dice en español, sin guardar nada
+node --input-type=module <<'JS'
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+const cli = resolve('src/cli.mjs');
+const dir = mkdtempSync(join(tmpdir(), 'bug006-'));
+process.on('exit', () => rmSync(dir, { recursive: true, force: true }));
+const datos = join(dir, 'gastos.json');
+// Formato propio: cualquier reescritura de los datos se nota
+const previos = '[ {"fecha":"2026-11-30","importe":300,"categoria":"comida"} ]\n\n';
+const csv = 'fecha,concepto,importe,categoria\n2026-12-01,Pan,1.00,Ocio\n';
+const importar = (ruta) => spawnSync(process.execPath, [cli, 'importar', ruta], { cwd: dir, env: { ...process.env, GASTOS_ARCHIVO: datos }, encoding: 'utf8' });
+
+const carpeta = (ruta) => mkdirSync(join(dir, ruta), { recursive: true });
+const enlace = (destino, ruta) => symlinkSync(destino, join(dir, ruta));
+['carpeta', 'datos.csv', 'mi carpeta', ' a$&%s ', 'sub/real'].forEach(carpeta);
+writeFileSync(join(dir, 'datos.csv', 'gastos.csv'), csv);
+enlace('datos.csv', 'enlace');
+enlace('enlace', 'doble'); // cadena de enlaces
+enlace('real', 'sub/enlace'); // destino relativo al enlace, no al directorio actual
+
+// Lo que ya funciona y debe seguir así
+writeFileSync(join(dir, 'bueno.csv'), csv);
+enlace('bueno.csv', 'atajo.csv');
+const r = importar('atajo.csv');
+assert.deepEqual([r.status, r.stderr, r.stdout], [0, '', 'Importados: 1 gasto\n']);
+assert.deepEqual(JSON.parse(readFileSync(datos, 'utf8')).map((g) => g.concepto), ['Pan']);
+console.log('Conservado (enlace a un archivo correcto): OK');
+
+// Con datos previos (quedan byte a byte) y sin ellos (el archivo no se crea)
+const rutas = ['carpeta', '.', 'datos.csv', './mi carpeta/', ' a$&%s ', 'enlace', 'doble', 'sub/enlace'];
+const malos = [];
+for (const ruta of rutas) {
+  for (const previo of [previos, null]) {
+    rmSync(datos, { force: true });
+    if (previo) writeFileSync(datos, previo);
+    const r = importar(ruta);
+    const obtenido = { salida: r.status, stdout: r.stdout, stderr: r.stderr, datos: existsSync(datos) ? readFileSync(datos, 'utf8') : null };
+    try {
+      assert.deepEqual(obtenido, { salida: 1, stdout: '', stderr: `La ruta es una carpeta, no un archivo: ${ruta}\n`, datos: previo });
+    } catch {
+      malos.push(`${JSON.stringify(ruta)} (${previo ? 'con' : 'sin'} datos): ${JSON.stringify(obtenido)}`);
+    }
+  }
+}
+console.log(`Rechazo de carpetas: ${malos.length ? 'FALLA' : 'OK'} (${malos.length} de ${rutas.length * 2} casos fallan)`);
+malos.forEach((m) => console.log(`  ${m}`));
+process.exitCode = malos.length ? 1 : 0;
+JS

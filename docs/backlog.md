@@ -19,6 +19,7 @@
 | BUG-003 | Defect | Revisar gastos | `agregar` acepta una categoría en blanco | — | 1 | P3 | REL-001 | Minor | Draft |
 | BUG-004 | Defect | Revisar gastos | Tres reglas del lector de CSV no tienen prueba | US-001 | 1 | P3 | REL-001 | Minor | Draft |
 | BUG-005 | Defect | Revisar gastos | `importar` falla con un mensaje técnico con más de 100 000 filas | US-001 | 1 | P3 | REL-001 | Minor | Draft |
+| CH-001 | Chore | Revisar gastos | `resumen` y `lista` en columnas alineadas, con los importes a la derecha | US-001 | 1 | P2 | REL-001 | — | Draft |
 
 ## Epics
 | Epic | What the user does |

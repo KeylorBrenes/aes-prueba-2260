@@ -1,0 +1,8 @@
+# Gastos
+
+Una herramienta de terminal para apuntar gastos. Es un proyecto de prueba de [AES](https://github.com/KeylorBrenes/AES---Agent-Method).
+
+```
+node src/cli.mjs agregar 12,50 comida
+node src/cli.mjs lista
+```

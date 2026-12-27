@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { aCentimos, agregar, enTexto, leer } from './gastos.mjs';
+import { aCentimos, agregar, enTexto, leer, porCategoria } from './gastos.mjs';
 
 const archivo = process.env.GASTOS_ARCHIVO ?? 'gastos.json';
 const [orden, ...datos] = process.argv.slice(2);
@@ -16,8 +16,18 @@ function ejecutar() {
     case 'lista':
       for (const g of leer(archivo)) console.log(`${g.fecha}  ${enTexto(g.importe)}  ${g.categoria}`);
       break;
+    case 'resumen': {
+      const lineas = porCategoria(leer(archivo));
+      if (lineas.length === 0) {
+        console.log('No hay gastos');
+        break;
+      }
+      for (const l of lineas) console.log(`${l.categoria}  ${enTexto(l.importe)}`);
+      console.log(`Total  ${enTexto(lineas.reduce((suma, l) => suma + l.importe, 0))}`);
+      break;
+    }
     default:
-      throw new Error('Uso: gastos agregar | lista');
+      throw new Error('Uso: gastos agregar | lista | resumen');
   }
 }
 

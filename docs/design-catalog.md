@@ -9,12 +9,13 @@ Ninguno: funciones directas.
 | Pattern or abstraction | Reason | Signal that would make us reconsider | Since |
 |---|---|---|---|
 | Tabla o módulo de órdenes | El `switch` de `src/cli.mjs` basta | Órdenes con opciones propias | US-001 |
-| Librería de CSV | Un solo formato, y el proyecto no usa librerías | Otro separador, o registros de varias líneas | US-001 |
+| Librería de CSV | Un solo formato, que se lee en pocas líneas | Otro separador, o registros de varias líneas | US-001 |
 | Normalizar la categoría al guardar | Se guarda como se escribió; solo se agrupa al sumar | Una orden que busque o cambie categorías | US-001 |
 
 ## How level 1 is applied in this project
 - `src/cli.mjs` lee argumentos y archivos, imprime y convierte los errores en salida 1. La lógica vive en funciones puras de los otros módulos.
 - `src/gastos.mjs`: el archivo de datos, los importes y la suma por categoría. Los importes se suman en céntimos y solo se convierten al mostrar.
+- `src/columnas.mjs`: filas de textos a líneas alineadas. Recibe los importes ya en texto y no imprime. El ancho visible lo mide `string-width`, la única librería del proyecto; `length`, `padStart` y `padEnd` no sirven con emojis ni tildes combinadas (CH-001).
 - `src/csv.mjs`: la lectura y validación del CSV del banco. Recibe texto y no toca el disco.
 - Misma categoría: iguales tras `trim()`, `normalize('NFC')` y `toLowerCase()`, dentro de `porCategoria`. Es la única normalización de categoría.
 - Una orden que guarda varios gastos valida todo antes y escribe una sola vez.

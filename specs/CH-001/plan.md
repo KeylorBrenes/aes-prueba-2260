@@ -17,7 +17,7 @@ Los datos viven en el archivo de `GASTOS_ARCHIVO`: un array JSON de `{fecha, imp
 El importe no cambia de formato (`1234,56`). La fecha es texto libre.
 
 ## Vertical slice
-`src/columnas.mjs` (el texto alineado) y su uso en dos órdenes de `src/cli.mjs`.
+`src/columnas.mjs` (el texto alineado, medido con `string-width`) y su uso en dos órdenes de `src/cli.mjs`.
 
 ## Tasks (3 at most, 04 §3)
 | ID | Result | Criteria it turns green | Depends on (04 §5) | Production budget | Surface | Agent |
@@ -33,7 +33,8 @@ El importe no cambia de formato (`1234,56`). La fecha es texto libre.
 Ninguna abierta.
 
 ## To consolidate at close
-- Design catalogue: `src/columnas.mjs` y la regla de ancho; sin librería de ancho de texto.
+- Design catalogue: `src/columnas.mjs` y `string-width`, la primera librería del proyecto; corregir la fila que dice que no usa ninguna.
+- La historia: la dependencia en "New dependencies" y la decisión D-08.
 - ADR: ninguno.
 
 ## Risk and independent checks (05 §3.1)

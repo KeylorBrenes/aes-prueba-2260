@@ -15,7 +15,7 @@
 `node src/cli.mjs resumen` y `node src/cli.mjs lista` escriben columnas alineadas, con los importes a la derecha, también con tildes, eñes y emojis.
 
 ## Scope
-Una función que alinea filas de textos y su uso en las dos órdenes.
+Una función que alinea filas de textos, con el ancho que da `string-width`, y su uso en las dos órdenes. La instalación, en el README.
 
 ## Out of scope
 Ancho doble de escrituras que no son emojis; tabuladores y caracteres de control; ancho de la ventana; cabeceras, colores y separador de miles; `agregar`, `importar`, `enTexto` y `porCategoria`.
@@ -32,17 +32,19 @@ Published as `TASK-001.scope`:
 src/columnas.mjs
 src/cli.mjs
 test/columnas.test.mjs
+package.json
+package-lock.json
+README.md
 ```
 
 ## Constraints and permissions
-Sin dependencias. No se tocan rutas protegidas.
+Una dependencia, pedida por KeylorBrenes el 2026-12-26: `string-width`, versión `^9.0.0` (`npm install --ignore-scripts string-width@^9.0.0`). Trae `strip-ansi@7.2.0`, `ansi-regex@6.6.0` y `get-east-asian-width@1.7.0`. Ninguna otra. No se tocan rutas protegidas.
 
 ## Design note
 
 ### Pieces
 | Piece | New or existing | Responsibility |
 |---|---|---|
-| `src/columnas.mjs` / `ancho(texto)` | New, sin exportar | Las columnas que ocupa un texto en la terminal |
 | `src/columnas.mjs` / `columnas(filas, derecha)` | New, exportada | De filas de textos a líneas alineadas; `derecha` es el índice de la columna que va a la derecha |
 | `src/cli.mjs` / `case 'lista'` | Existing | Forma las filas `[fecha, importe, categoría]` e imprime las líneas |
 | `src/cli.mjs` / `case 'resumen'` | Existing | Forma las filas `[categoría, importe]`, con `['Total', …]` al final, e imprime las líneas |
@@ -52,7 +54,7 @@ Sin dependencias. No se tocan rutas protegidas.
 
 ### Level 1 where it is not obvious
 - `columnas` es pura: recibe textos ya convertidos con `enTexto`, devuelve un array de líneas y no imprime.
-- `ancho` recorre los grafemas con `Intl.Segmenter`: 2 si el grafema cumple `/\p{Emoji_Presentation}|\uFE0F/u`, 1 en otro caso. No normaliza: NFC y NFD ya dan un grafema. El `Intl.Segmenter` es una constante del módulo: crear uno por texto triplica el tiempo (medido con 200 000 gastos: 10 s contra 3,5 s).
+- El ancho de un texto es `stringWidth(texto)`, sin opciones. Mide como pide el contrato (probado con los `.verify`): `❤️`, `1️⃣`, `🇪🇸` y `👨‍👩‍👧` dan 2; `©`, `™` y una tilde en NFD, 1.
 - El ancho de cada columna es el máximo de sus textos, calculado con `reduce`. No se pasa la lista a `Math.max(...)`: con más de 100 000 gastos falla (catálogo, BUG-005), y hoy `lista` funciona con ese tamaño.
 - Entre columnas, dos espacios. Cada línea termina con `trimEnd()`, para que la última columna no deje relleno.
 - `columnas([], n)` devuelve `[]`: `lista` sin gastos sigue sin escribir nada.
@@ -60,7 +62,8 @@ Sin dependencias. No se tocan rutas protegidas.
 
 ### What is not done
 - No se usa `padStart` ni `padEnd` con el texto: cuentan unidades de JavaScript, no columnas.
-- No se añade una librería de ancho de texto ni una tabla Unicode.
+- No se escribe una medida propia ni se envuelve `string-width` en otra función o módulo.
+- No se comprueba el chino, el japonés ni el coreano: la librería los mide bien, pero siguen fuera de alcance.
 - No se generaliza a varias columnas a la derecha, cabeceras ni otros separadores.
 - No se crea `test/cli.test.mjs`: las órdenes las comprueban los `.verify`.
 
@@ -83,7 +86,7 @@ Sin librería, con un generador sembrado como el de `test/gastos.test.mjs`. Las 
 | `specs/US-001/AC-01.verify`, `specs/US-001/AC-03.verify` | QA ya los hizo neutrales en el PR del contrato (D-05) | No |
 
 ### Does the design catalogue change?
-Yes: `src/columnas.mjs` y la regla de ancho.
+Yes: `src/columnas.mjs` y `string-width`, la primera librería del proyecto.
 
 ## States it introduces
 Ninguno.
@@ -98,11 +101,11 @@ bash ci/run-verify.sh green . specs/CH-001/*.verify specs/US-001/*.verify
 `specs/US-001/AC-01.verify`, `AC-02.verify` y `AC-03.verify`: siguen en verde sin cambios.
 
 ## Budget
-- **Production budget:** 20 (`columnas.mjs` 14, `cli.mjs` 6)
+- **Production budget:** 20 (`columnas.mjs` 10, `cli.mjs` 6, `package.json` y README 4)
 - **Test budget:** 40
 
 ## Commit plan
-1. `feat(CH-001): alinear textos en columnas` — `columnas.mjs` + sus pruebas
+1. `feat(CH-001): alinear textos en columnas` — la dependencia, `columnas.mjs` + sus pruebas y `npm ci` en el README
 2. `feat(CH-001): resumen y lista en columnas` — `cli.mjs`
 
 ## Completion condition

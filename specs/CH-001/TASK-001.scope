@@ -1,3 +1,6 @@
 src/columnas.mjs
 src/cli.mjs
 test/columnas.test.mjs
+package.json
+package-lock.json
+README.md

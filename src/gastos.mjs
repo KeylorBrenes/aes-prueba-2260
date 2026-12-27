@@ -5,9 +5,9 @@ export function leer(archivo) {
   return existsSync(archivo) ? JSON.parse(readFileSync(archivo, 'utf8')) : [];
 }
 
-/** Agrega un gasto y lo guarda. El importe va en céntimos. */
-export function agregar(archivo, gasto) {
-  const gastos = [...leer(archivo), gasto];
+/** Agrega uno o varios gastos y los guarda. El importe va en céntimos. */
+export function agregar(archivo, ...nuevos) {
+  const gastos = [...leer(archivo), ...nuevos];
   writeFileSync(archivo, `${JSON.stringify(gastos, null, 2)}\n`);
   return gastos;
 }

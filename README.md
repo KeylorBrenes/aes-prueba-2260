@@ -5,4 +5,5 @@ Una herramienta de terminal para apuntar gastos. Es un proyecto de prueba de [AE
 ```
 node src/cli.mjs agregar 12,50 comida
 node src/cli.mjs lista
+node src/cli.mjs resumen
 ```

@@ -22,3 +22,15 @@ export function aCentimos(texto) {
 export function enTexto(centimos) {
   return (centimos / 100).toFixed(2).replace('.', ',');
 }
+
+/** La suma de cada categoría, de mayor a menor, con el nombre como se escribió primero. */
+export function porCategoria(gastos) {
+  const grupos = new Map();
+  for (const { categoria, importe } of gastos) {
+    const nombre = categoria.trim();
+    const clave = nombre.normalize('NFC').toLowerCase();
+    const grupo = grupos.get(clave) ?? { categoria: nombre, importe: 0 };
+    grupos.set(clave, { ...grupo, importe: grupo.importe + importe });
+  }
+  return [...grupos.values()].sort((a, b) => b.importe - a.importe);
+}

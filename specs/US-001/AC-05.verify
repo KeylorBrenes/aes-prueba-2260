@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# US-001 AC-05: importar un archivo que no existe lo nombra y no toca los datos
+node --input-type=module <<'JS'
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+const cli = resolve('src/cli.mjs');
+const dir = mkdtempSync(join(tmpdir(), 'us001-ac05-'));
+process.on('exit', () => rmSync(dir, { recursive: true, force: true }));
+const datos = join(dir, 'gastos.json');
+const previos = '[{"fecha":"2026-11-30","importe":300,"categoria":"comida"}]';
+
+function falla(args, mensaje) {
+  const r = spawnSync(process.execPath, [cli, ...args], { cwd: dir, env: { ...process.env, GASTOS_ARCHIVO: datos }, encoding: 'utf8' });
+  assert.deepEqual([r.status, r.stdout, r.stderr], [1, '', `${mensaje}\n`], args.join(' '));
+}
+
+writeFileSync(datos, previos);
+falla(['importar', 'no-existe.csv'], 'No existe el archivo: no-existe.csv');
+assert.equal(readFileSync(datos, 'utf8'), previos);
+
+// @adversarial: sin argumento; y sin datos previos no se crea el archivo
+falla(['importar'], 'Uso: gastos importar <archivo.csv>');
+assert.equal(readFileSync(datos, 'utf8'), previos);
+rmSync(datos);
+falla(['importar', 'no-existe.csv'], 'No existe el archivo: no-existe.csv');
+assert.equal(existsSync(datos), false);
+JS

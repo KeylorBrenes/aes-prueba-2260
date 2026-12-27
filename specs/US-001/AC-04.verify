@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# US-001 AC-04: una fila mal u otra cabecera dan "Fila N:" y no se guarda nada
+node --input-type=module <<'JS'
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+const cli = resolve('src/cli.mjs');
+const dir = mkdtempSync(join(tmpdir(), 'us001-ac04-'));
+process.on('exit', () => rmSync(dir, { recursive: true, force: true }));
+const datos = join(dir, 'gastos.json');
+const cabecera = 'fecha,concepto,importe,categoria';
+const otraCabecera = /^Fila 1: La cabecera debe ser fecha,concepto,importe,categoria\n$/;
+const buena = '2026-12-01,Pan,1,Comida';
+const previos = '[{"fecha":"2026-11-30","importe":300,"categoria":"comida"}]';
+
+// con = true: hay datos previos, que quedan byte a byte; false: el archivo no existe y no se crea
+function rechaza(csv, error, con = false) {
+  rmSync(datos, { force: true });
+  if (con) writeFileSync(datos, previos);
+  writeFileSync(join(dir, 'banco.csv'), csv);
+  const r = spawnSync(process.execPath, [cli, 'importar', 'banco.csv'], { cwd: dir, env: { ...process.env, GASTOS_ARCHIVO: datos }, encoding: 'utf8' });
+  const caso = JSON.stringify(csv);
+  assert.match(r.stderr, error, caso);
+  assert.deepEqual([r.status, r.stdout], [1, ''], caso);
+  if (con) assert.equal(readFileSync(datos, 'utf8'), previos, caso);
+  else assert.equal(existsSync(datos), false, caso);
+}
+const fila = (n) => new RegExp(`^Fila ${n}: \\S[^\\n]*\\n$`);
+const filas = (...lineas) => `${lineas.join('\n')}\n`;
+
+rechaza(filas(cabecera, buena, '2026-13-01,b,1,Comida'), fila(3), true);
+rechaza(filas('fecha,importe,concepto,categoria', buena), otraCabecera, true);
+
+// @adversarial: solo el primer error; las líneas en blanco cuentan
+rechaza(filas(cabecera, buena, '', '2026-12-01,a,-1,Comida', '2026-13-01,b,1,Comida'), fila(4), true);
+// @adversarial: con BOM y CRLF, N sigue siendo la línea física
+rechaza(['\uFEFF' + cabecera, '', '', buena, '2026-12-01,a,1,', ''].join('\r\n'), fila(5), true);
+// @adversarial: una fila buena antes de la mala no crea el archivo
+rechaza(filas(cabecera, buena, '2026-12-01,Leche,1,'), fila(3));
+// @adversarial: el primer error es el de la primera línea mala; una comilla sin cerrar no absorbe las siguientes
+rechaza(filas(cabecera, '2026-02-30,a,1,Comida', '2026-12-01,"b,1,Comida'), fila(2), true);
+rechaza(filas(cabecera, '2026-12-01,"a,1,Comida', 'b",1,Comida'), fila(2), true);
+// @adversarial: cabecera (archivo vacío, mayúscula y, por D-14, entre comillas)
+rechaza('', otraCabecera);
+rechaza(filas('Fecha,concepto,importe,categoria', buena), otraCabecera);
+rechaza(filas('"fecha","concepto","importe","categoria"', buena), otraCabecera);
+// @adversarial: cada tipo de fila inválida (a"b por D-13)
+for (const mala of [
+  '2026-12-01,a,1', '2026-12-01,a,1,Comida,x', '2026-12-01,a,12,50,Comida',
+  '2026-12-01,"a,1,Comida', '2026-12-01,"ab"c,1,Comida', '2026-12-01,a"b,1,Comida',
+  ...['2026-02-29', '2100-02-29', '2026-04-31', '2026-1-01'].map((f) => `${f},a,1,Comida`),
+  ...['-0', '1.234', 'abc', '', '1e3', '+1', '0x10', 'Infinity'].map((i) => `2026-12-01,x,${i},Comida`),
+  '2026-12-01,a,1,"   "',
+]) rechaza(filas(cabecera, mala), fila(2));
+JS

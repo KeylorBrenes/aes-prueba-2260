@@ -22,6 +22,7 @@
 #                     (2.25.0, ci/aes-ctx.sh decides it from the diff); the push to dev runs them
 #   every PR          its "Depends on: #N" PRs merged first; its approvals kept only while its own changes
 #                     are the same (2.7, ci/aes-own-diff.sh)
+#   text or labels    a commit already green keeps its result: nothing runs again (2.26.0, job seen)
 #
 # The ci/ scripts are ALWAYS taken from the target branch (dev or main), never from the PR's branch.
 # The section marked "STACK" is project-specific (.NET + React in the example): replace it.
@@ -53,10 +54,11 @@ env:
   AES_REQUIRE_VERIFIED: ${{ vars.AES_REQUIRE_VERIFIED || '0' }}   # 2.1: merging is the approval (06 §8)
 
 jobs:
-  # Editing a PR's text or its labels changes no code (2.26.0): 23 of 143 runs of two projects tested a commit that was
-  # already green. If the last run of this commit for this PR is green, its result stands and nothing runs again. Taking
-  # off a label that approves something, another base, and a description with "Depends on: #N" run everything. In doubt
-  # (GitHub does not answer, the last run was red or cancelled) everything runs too.
+  # Editing a PR's text or its labels changes no code (2.26.0): the orchestrator corrected the description of a task that
+  # had its PASS, and its merge waited for a CI that had already passed. If the last run of this commit for this PR is
+  # green, its result stands and nothing runs again. Taking off a label that approves something, another base, and a
+  # description with "Depends on: #N" run everything. In doubt (GitHub does not answer, the last run was red or
+  # cancelled) everything runs too.
   seen:
     if: ${{ github.event_name == 'pull_request' && contains(fromJSON('["edited", "labeled", "unlabeled"]'), github.event.action) }}
     runs-on: ubuntu-latest

@@ -18,6 +18,7 @@
 #              goes on by itself when it merges (2.9.3). 180 min by default.
 # Exit: 0 green · 1 red · 2 timed out · 3 still running (--once) · 4 the PR conflicts with its base (2.9.2:
 #   GitHub runs no workflow on it, so its checks wait forever; `bash .claude/scripts/aes-sync.sh <branch>`)
+#   · 6 with --merged: green, but the verifier's PASS was for other changes: verify this commit (2.26.0)
 set -uo pipefail
 pr=${1:?Usage: aes-ci.sh <PR number> [--once] [--interval <s>] [--timeout <min>]}; shift
 once=0; merged=0; interval=20; timeout=60; label=''
@@ -142,6 +143,15 @@ while :; do
           exit 5
         fi
       else boarded_since=""
+      fi
+      # The flow compared and the PASS does not hold here: nobody else will send the verifier (2.26.0, AES's own
+      # test repository, #16: this waited for ever). The status is the flow's; its words are aes-flow.sh's.
+      if [[ $head == task/* ]] && gh api "repos/$slug/commits/$sha/status" --jq '[.statuses[] | select(.context == "aes/verifier")][0] | "\(.state) \(.description)"' 2>/dev/null | grep -q '^pending New changes since'; then
+        echo "✗ #$pr: CI is green on ${sha:0:7}, but its PASS was for an earlier commit with other changes. Send the verifier (V1r) to this one."
+        exit 6
+      fi
+      if (( $(date +%s) >= deadline )); then
+        echo "#$pr is green and still not merged after $timeout min: it waits for an approval. Run this again to go on waiting." >&2; exit 2
       fi
       sleep "$(( interval > 30 ? interval : 30 ))"; continue
     fi

@@ -21,6 +21,7 @@ Ninguno: funciones directas.
 - Una orden que guarda varios gastos valida todo antes y escribe una sola vez.
 - Una orden que lee un archivo de fuera fija en su historia qué hace con otra codificación, con argumentos de más y con un archivo enorme. Una lista de tamaño libre se pasa como array, no con `...` (US-001, BUG-001 y BUG-005).
 - Los bytes de un archivo de fuera se comprueban con `isUtf8` (`node:buffer`) antes de convertirlos en texto. No se busca `\uFFFD` en el texto: un archivo válido puede traerlo (BUG-001).
+- Antes de leer un archivo de fuera se comprueba que no sea una carpeta, con `statSync(ruta).isDirectory()`, que sigue los enlaces. No se usa `!isFile()`: rechazaría una tubería, que hoy se lee bien (BUG-006).
 
 ## Level-1 rules covered by CI
 | Rule | Tool and configuration |

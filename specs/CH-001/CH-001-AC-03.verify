@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# CH-001 AC-03: con tildes, eñes y emojis los importes de resumen siguen alineados
+node --input-type=module <<'JS'
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+const cli = resolve('src/cli.mjs');
+const dir = mkdtempSync(join(tmpdir(), 'ch001-ac03-'));
+process.on('exit', () => rmSync(dir, { recursive: true, force: true }));
+const datos = join(dir, 'gastos.json');
+const enTexto = (c) => `${Math.floor(c / 100)},${String(c % 100).padStart(2, '0')}`;
+
+function salida(caso, gastos, esperado) {
+  writeFileSync(datos, JSON.stringify(gastos.map(([categoria, importe, fecha = '2026-12-01']) => ({ fecha, importe, categoria }))));
+  const antes = readFileSync(datos);
+  const r = spawnSync(process.execPath, [cli, 'resumen'], { cwd: dir, env: { ...process.env, GASTOS_ARCHIVO: datos }, encoding: 'utf8' });
+  assert.deepEqual([r.status, r.stderr, r.stdout], [0, '', esperado.map((l) => `${l}\n`).join('')], caso);
+  assert.deepEqual(readFileSync(datos), antes, `${caso}: resumen no escribe`);
+}
+
+salida('ejemplo de la historia, con dos espacios tras la categoría más larga', [['Café', 1250], ['🍕', 123456], ['España', 5]],
+  ['🍕      1234,56', 'Café      12,50', 'España     0,05', 'Total   1247,11']);
+
+// Propiedad: el oráculo usa anchos escritos a mano; `filas` es [categoría, ancho, céntimos].
+function tabla(caso, filas) {
+  const total = filas.reduce((s, f) => s + f[2], 0);
+  const lineas = [...[...filas].sort((a, b) => b[2] - a[2]), ['Total', 5, total]];
+  const ancho = Math.max(...lineas.map((f) => f[1]));
+  const anchoImporte = Math.max(...lineas.map((f) => enTexto(f[2]).length));
+  salida(caso, filas.map(([c, , i]) => [c, i]),
+    lineas.map(([c, a, i]) => `${c}${' '.repeat(ancho - a + 2)}${enTexto(i).padStart(anchoImporte)}`));
+}
+// D-03: un emoji compuesto ocupa 2
+tabla('emojis compuestos', [['abcd', 4, 500], ['👨\u200D👩\u200D👧', 2, 400], ['🇪🇸', 2, 300], ['👍🏽', 2, 200], ['\u2764\uFE0F', 2, 100]]);
+tabla('tildes y eñes en NFD', [['Cafe\u0301', 4, 1250], ['Espan\u0303a', 6, 5], ['Pan', 3, 100000]]);
+// @adversarial: emoji de un solo carácter del plano básico y secuencia de tecla
+tabla('café y tecla', [['\u2615', 2, 200], ['1\uFE0F\u20E3', 2, 100]]);
+// @adversarial: varios emojis en un texto suman cada uno
+tabla('varios emojis', [['Pan🍕🍕', 7, 200], ['🇨🇷🇨🇷', 4, 100]]);
+// @adversarial: un símbolo en presentación de texto ocupa 1
+tabla('símbolos que no son emoji', [['abcdefg', 7, 300], ['Acme\u2122', 5, 200], ['\u00A9', 1, 100], ['\u2764 solo', 6, 50]]);
+
+// Propiedad: fragmentos de ancho conocido; la letra inicial hace distintas las categorías.
+const fragmentos = [['a', 1], ['ñ', 1], ['\u00e9', 1], ['e\u0301', 1], ['🍕', 2], ['🇪🇸', 2], ['👨\u200D👩\u200D👧', 2], ['\u2764\uFE0F', 2]];
+for (let semilla = 1; semilla <= 12; semilla += 1) {
+  let x = semilla;
+  const azar = (n) => { x = (x * 48271) % 2147483647; return x % n; };
+  tabla(`semilla ${semilla}`, Array.from({ length: 1 + azar(6) }, (_, i) => {
+    const partes = Array.from({ length: azar(8) }, () => fragmentos[azar(fragmentos.length)]);
+    return [['bcdfgh'[i], ...partes.map((p) => p[0])].join(''), partes.reduce((s, p) => s + p[1], 1), azar(10 ** (1 + azar(7)))];
+  }));
+}
+JS

@@ -29,7 +29,8 @@ writeFileSync(datos, JSON.stringify([previo]));
 importar(`${cabecera}\n2026-12-01,"Pan, leche, huevos",12.50,Comida\n2026-12-02,Bus,1.20,Transporte\n`, 'Importados: 2 gastos');
 assert.deepEqual(guardados(), [previo, gasto('2026-12-01', 'Pan, leche, huevos', 1250, 'Comida'), gasto('2026-12-02', 'Bus', 120, 'Transporte')]);
 const r = gastos('resumen');
-assert.deepEqual([r.status, r.stdout], [0, 'comida  15,50\nTransporte  1,20\nTotal  16,70\n']);
+// CH-001 D-05: entre categoría e importe valen dos o más espacios
+assert.deepEqual([r.status, r.stdout.replace(/ {2,}(?=\d+,\d\d$)/gm, '  ')], [0, 'comida  15,50\nTransporte  1,20\nTotal  16,70\n']);
 
 // @adversarial: BOM, CRLF, comillas dobladas, espacios, línea en blanco, concepto vacío; dos veces guarda dos veces
 writeFileSync(datos, JSON.stringify([previo]));

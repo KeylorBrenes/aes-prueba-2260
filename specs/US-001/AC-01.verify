@@ -12,11 +12,14 @@ const dir = mkdtempSync(join(tmpdir(), 'us001-ac01-'));
 process.on('exit', () => rmSync(dir, { recursive: true, force: true }));
 const datos = join(dir, 'gastos.json');
 
+// CH-001 D-05: entre categoría e importe valen dos o más espacios
+const sinRelleno = (s) => s.replace(/ {2,}(?=\d+,\d\d$)/gm, '  ');
+
 function comprobar(caso, gastos, lineas) {
   writeFileSync(datos, JSON.stringify(gastos.map(([categoria, importe]) => ({ fecha: '2026-12-01', importe, categoria }))));
   const antes = readFileSync(datos);
   const r = spawnSync(process.execPath, [cli, 'resumen'], { cwd: dir, env: { ...process.env, GASTOS_ARCHIVO: datos }, encoding: 'utf8' });
-  assert.deepEqual([r.status, r.stderr, r.stdout], [0, '', `${lineas.join('\n')}\n`], caso);
+  assert.deepEqual([r.status, r.stderr, sinRelleno(r.stdout)], [0, '', `${lineas.join('\n')}\n`], caso);
   assert.deepEqual(readFileSync(datos), antes, `${caso}: resumen no escribe`);
 }
 

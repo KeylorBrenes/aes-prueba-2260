@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# CH-001 AC-01: los importes de resumen, también Total, acaban en la misma columna
+node --input-type=module <<'JS'
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+const cli = resolve('src/cli.mjs');
+const dir = mkdtempSync(join(tmpdir(), 'ch001-ac01-'));
+process.on('exit', () => rmSync(dir, { recursive: true, force: true }));
+const datos = join(dir, 'gastos.json');
+const enTexto = (c) => `${Math.floor(c / 100)},${String(c % 100).padStart(2, '0')}`;
+
+function salida(caso, gastos, esperado) {
+  writeFileSync(datos, JSON.stringify(gastos.map(([categoria, importe, fecha = '2026-12-01']) => ({ fecha, importe, categoria }))));
+  const antes = readFileSync(datos);
+  const r = spawnSync(process.execPath, [cli, 'resumen'], { cwd: dir, env: { ...process.env, GASTOS_ARCHIVO: datos }, encoding: 'utf8' });
+  assert.deepEqual([r.status, r.stderr, r.stdout], [0, '', esperado.map((l) => `${l}\n`).join('')], caso);
+  assert.deepEqual(readFileSync(datos), antes, `${caso}: resumen no escribe`);
+}
+
+salida('largos y tamaños distintos', [['Pan', 5], ['Transporte', 123456], ['Ocio', 1250]],
+  ['Transporte  1234,56', 'Ocio          12,50', 'Pan            0,05', 'Total       1247,11']);
+salida('Total es el texto más ancho de las dos columnas', [['a', 999], ['b', 1]],
+  ['a       9,99', 'b       0,01', 'Total  10,00']);
+// @adversarial: el ancho de los importes sale de las sumas, no de cada gasto
+salida('ancho sobre las sumas', [['a', 600], ['b', 1000], ['a', 600]],
+  ['a      12,00', 'b      10,00', 'Total  22,00']);
+
+// Propiedad: el oráculo usa anchos escritos a mano; `filas` es [categoría, ancho, céntimos].
+function tabla(caso, filas) {
+  const total = filas.reduce((s, f) => s + f[2], 0);
+  const lineas = [...[...filas].sort((a, b) => b[2] - a[2]), ['Total', 5, total]];
+  const ancho = Math.max(...lineas.map((f) => f[1]));
+  const anchoImporte = Math.max(...lineas.map((f) => enTexto(f[2]).length));
+  salida(caso, filas.map(([c, , i]) => [c, i]),
+    lineas.map(([c, a, i]) => `${c}${' '.repeat(ancho - a + 2)}${enTexto(i).padStart(anchoImporte)}`));
+}
+for (let semilla = 1; semilla <= 8; semilla += 1) {
+  let x = semilla;
+  const azar = (n) => { x = (x * 48271) % 2147483647; return x % n; };
+  const filas = Array.from({ length: 1 + azar(6) }, (_, i) => {
+    const categoria = `${'bcdfgh'[i]}${'a'.repeat(azar(14))}`;
+    return [categoria, categoria.length, azar(10 ** (1 + azar(7)))];
+  });
+  tabla(`semilla ${semilla}`, filas);
+}
+JS

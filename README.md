@@ -8,3 +8,5 @@ node src/cli.mjs lista
 node src/cli.mjs resumen
 node src/cli.mjs importar banco.csv
 ```
+
+Antes de usarla, instala las dependencias con `npm ci`.

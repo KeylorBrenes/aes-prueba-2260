@@ -1,0 +1,4 @@
+src/gastos.mjs
+src/cli.mjs
+test/gastos.test.mjs
+README.md

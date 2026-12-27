@@ -20,6 +20,7 @@
 | BUG-004 | Defect | Revisar gastos | Cuatro reglas de `importar` no tienen prueba | US-001 | 1 | P3 | REL-001 | Minor | Draft |
 | BUG-005 | Defect | Revisar gastos | `importar` falla con un mensaje técnico con más de 100 000 filas | US-001 | 1 | P3 | REL-001 | Minor | Draft |
 | BUG-006 | Defect | Revisar gastos | `importar` muestra un mensaje técnico en inglés si la ruta es una carpeta | US-001 | 1 | P3 | REL-001 | Minor | Draft |
+| BUG-007 | Defect | Revisar gastos | `agregar` sin fecha guarda la de UTC, que puede ser la de otro día | — | 1 | P3 | REL-001 | Minor | Draft |
 | CH-001 | Chore | Revisar gastos | `resumen` y `lista` en columnas alineadas, con los importes a la derecha | US-001 | 1 | P2 | REL-001 | — | Draft |
 
 ## Epics

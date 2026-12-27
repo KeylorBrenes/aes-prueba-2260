@@ -44,3 +44,11 @@ test('porCategoria conserva la suma, ordena sin crecer y no modifica lo que reci
     assert.deepEqual(gastos, copia, `semilla ${semilla}`);
   }
 });
+
+test('agregar varios gastos de una vez conserva los anteriores y el orden', () => {
+  const archivo = join(mkdtempSync(join(tmpdir(), 'gastos-')), 'g.json');
+  const [a, b, c] = [1, 2, 3].map((importe) => ({ importe, categoria: 'comida', fecha: '2026-12-26' }));
+  agregar(archivo, a);
+  agregar(archivo, b, c);
+  assert.deepEqual(leer(archivo), [a, b, c]);
+});

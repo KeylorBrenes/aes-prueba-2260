@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { existsSync, readFileSync } from 'node:fs';
+import { gastosDeCsv } from './csv.mjs';
 import { aCentimos, agregar, enTexto, leer, porCategoria } from './gastos.mjs';
 
 const archivo = process.env.GASTOS_ARCHIVO ?? 'gastos.json';
@@ -26,8 +28,17 @@ function ejecutar() {
       console.log(`Total  ${enTexto(lineas.reduce((suma, l) => suma + l.importe, 0))}`);
       break;
     }
+    case 'importar': {
+      const [ruta] = datos;
+      if (!ruta) throw new Error('Uso: gastos importar <archivo.csv>');
+      if (!existsSync(ruta)) throw new Error(`No existe el archivo: ${ruta}`);
+      const nuevos = gastosDeCsv(readFileSync(ruta, 'utf8'));
+      agregar(archivo, ...nuevos);
+      console.log(`Importados: ${nuevos.length} ${nuevos.length === 1 ? 'gasto' : 'gastos'}`);
+      break;
+    }
     default:
-      throw new Error('Uso: gastos agregar | lista | resumen');
+      throw new Error('Uso: gastos agregar | lista | resumen | importar');
   }
 }
 

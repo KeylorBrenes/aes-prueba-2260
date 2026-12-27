@@ -42,4 +42,4 @@ Ninguna abierta.
 - **Conservación:** al quitar el relleno quedan los mismos textos, en el mismo orden. La comprueba la regresión neutral de US-001.
 - Persistencia, reintentos, cancelación y secuencias: no aplican; ninguna de las dos órdenes escribe.
 - Candidato de frontera (P3): no aplica; no hay lectura ni decodificación nuevas.
-- Revisión independiente: `.aes/items/CH-001/adversarial/cases.json`.
+- Revisión independiente: 18 casos distintos en tres pasadas (`.aes/items/CH-001/adversarial/`). Resolución: C8 (importes negativos, con dos resultados en conflicto) se descarta (D-07); C7 (espacios al final) se resuelve con D-06; C15 (NFC y NFD) da una sola categoría, porque `resumen` ya las une (US-001, D-02 y su clave), así que su anchura se comprueba con categorías distintas o en `lista`; C16 (empates) ya lo cubre la regresión de US-001. C17 (200 000 gastos) lo cubre la prueba técnica de TASK-001. El resto se mantiene.

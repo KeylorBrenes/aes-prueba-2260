@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# BUG-003: agregar rechaza una categoría vacía o solo de espacios en blanco, sin guardar nada
+node --input-type=module <<'JS'
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+const cli = resolve('src/cli.mjs');
+const raiz = mkdtempSync(join(tmpdir(), 'bug003-'));
+process.on('exit', () => rmSync(raiz, { recursive: true, force: true }));
+// Formato propio: cualquier reescritura de los datos se nota
+const previos = '[ {"fecha":"2026-11-30","importe":300,"categoria":"comida"} ]\n\n';
+const USO = 'Uso: gastos agregar <importe> <categoría> [aaaa-mm-dd]\n';
+
+// Cada caso tiene su carpeta y su archivo de datos; `previo` null = no existe
+function preparar(previo) {
+  const dir = mkdtempSync(join(raiz, 'caso-'));
+  const datos = join(dir, 'gastos.json');
+  if (previo !== null) writeFileSync(datos, previo);
+  const agregar = (...args) => new Promise((listo) => {
+    execFile(process.execPath, [cli, 'agregar', ...args], { cwd: dir, env: { ...process.env, GASTOS_ARCHIVO: datos } },
+      (error, stdout, stderr) => listo({ salida: error ? error.code : 0, stdout, stderr }));
+  });
+  const leer = () => (existsSync(datos) ? readFileSync(datos, 'utf8') : null);
+  return { agregar, leer };
+}
+
+// Sale con 1, solo ese texto en stderr y los datos quedan byte a byte (o sin crear)
+async function rechaza(args, stderr, previo) {
+  const { agregar, leer } = preparar(previo);
+  const r = await agregar(...args);
+  assert.deepEqual({ ...r, datos: leer() }, { salida: 1, stdout: '', stderr, datos: previo });
+}
+
+async function guarda(categoria, ...fecha) {
+  const { agregar, leer } = preparar(null);
+  const r = await agregar('1', categoria, ...fecha);
+  assert.deepEqual(r, { salida: 0, stdout: `Guardado: 1,00 en ${categoria}\n`, stderr: '' });
+  const gastos = JSON.parse(leer());
+  assert.deepEqual(gastos.map((g) => [g.importe, g.categoria]), [[100, categoria]]);
+  if (fecha.length) assert.equal(gastos[0].fecha, fecha[0]);
+}
+
+// Los casos de una parte van a la vez
+async function parte(titulo, casos) {
+  const resultados = await Promise.allSettled(casos.map(([, comprobar]) => comprobar()));
+  const malos = resultados.flatMap((r, i) => (r.status === 'rejected' ? [[casos[i][0], r.reason]] : []));
+  console.log(`${titulo}: ${malos.length ? 'FALLA' : 'OK'} (${malos.length} de ${casos.length} casos fallan)`);
+  for (const [nombre, e] of malos.slice(0, 3)) console.log(`  ${nombre}: ${JSON.stringify(e.actual) ?? e.message}`);
+  if (malos.length > 3) console.log(`  y además: ${malos.slice(3).map(([n]) => n).join('; ')}`);
+  if (malos.length) process.exitCode = 1;
+}
+
+// Lo que ya funciona y debe seguir así
+await parte('Conservado', [
+  ...['Ocio', ' Ocio ', '0', ' 0 ', 'Ocio\n', '\nOcio', 'Ocio\n   \nBar']
+    .map((c) => [`guarda ${JSON.stringify(c)}`, () => guarda(c)]),
+  ['guarda con fecha', () => guarda('Ocio', '2026-01-15')],
+  ...[[], ['1'], ['', 'Ocio']].flatMap((args) => [previos, null]
+    .map((previo) => [`uso ${JSON.stringify(args)} ${previo ? 'con' : 'sin'} datos`, () => rechaza(args, USO, previo)])),
+  ['importe no válido', () => rechaza(['abc', 'Ocio'], 'Importe no válido: abc\n', null)],
+]);
+
+// Los espacios que quita trim(), escritos a mano por su código
+const codigos = [
+  0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x20, 0xa0, 0x1680,
+  0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200a,
+  0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff,
+];
+const blancos = ['', '   ', ...codigos.map((c) => String.fromCodePoint(c)), '\t\n\u00a0\u3000'];
+const nombre = (c) => `[${[...c].map((x) => `U+${x.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}`).join(' ')}]`;
+const falta = 'Falta la categoría\n';
+
+await parte('Rechazo de categorías en blanco', [
+  ...blancos.map((c) => [nombre(c), () => rechaza(['1', c], falta, null)]),
+  ...['', '   '].flatMap((c) => [
+    [`${nombre(c)} con fecha`, () => rechaza(['1', c, '2026-01-15'], falta, null)],
+    [`${nombre(c)} con datos`, () => rechaza(['1', c], falta, previos)],
+    [`${nombre(c)} con fecha y datos`, () => rechaza(['1', c, '2026-01-15'], falta, previos)],
+  ]),
+  ['rechazo y después un gasto válido', async () => {
+    const { agregar, leer } = preparar(null);
+    const primero = await agregar('1', '   ');
+    assert.deepEqual({ ...primero, datos: leer() }, { salida: 1, stdout: '', stderr: falta, datos: null });
+    assert.equal((await agregar('1', 'Ocio')).salida, 0);
+    assert.deepEqual(JSON.parse(leer()).map((g) => g.categoria), ['Ocio']);
+  }],
+]);
+JS

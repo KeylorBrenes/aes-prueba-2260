@@ -25,7 +25,7 @@ El `case 'agregar'` de `src/cli.mjs`: la comprobación de los argumentos, antes 
 La tarea de BUG-006 (PR #21, abierta) también cambia `src/cli.mjs`, pero en el `import` y en `case 'importar'`. Las líneas son distintas y ninguna necesita a la otra.
 
 ## Risk and independent checks (05 §3.1)
-- Señales: boundary y validation. Sin estado nuevo.
+- Señales: boundary y validation. `aes-risk.py` añade money y state por los datos de ejemplo de `BUG-003.verify`; no cambia ningún importe ni aparece un estado nuevo. La única secuencia con sentido, un rechazo seguido de un gasto válido, está en `BUG-003.verify`.
 - **Rechazo:** toda categoría que `trim()` deja vacía da el mensaje, salida 1, y los datos quedan byte a byte. Oráculo: el texto del contrato y una lista de espacios escrita a mano. Contraejemplo mínimo: `agregar 1 ' '`.
 - **Conservación:** una categoría con algún carácter visible se guarda sin recortar; sin categoría sigue saliendo el uso. Ningún `.verify` anterior ejecuta `agregar`, así que esta parte va en `BUG-003.verify`.
 - Propiedades generadas: ninguna. La regla es un `trim()` de la plataforma, sin algoritmo propio, y sus clases de entrada se enumeran.

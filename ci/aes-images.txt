@@ -1,0 +1,2 @@
+# The container images CI uses
+public.ecr.aws/docker/library/postgres:19-alpine

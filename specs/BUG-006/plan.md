@@ -21,7 +21,7 @@ El `case 'importar'` de `src/cli.mjs`: una comprobación entre `existsSync` y la
 **Criteria that verify the harness:** ninguno.
 
 ## Overlap
-La tarea de BUG-001 (PR #16) cambia las líneas de al lado en `src/cli.mjs`. La tarea de BUG-006 empieza cuando el PR #16 esté en `dev`, para no chocar.
+Ninguno: la tarea de BUG-001 (PR #16), que cambió las líneas de al lado en `src/cli.mjs`, ya está en `dev`.
 
 ## Risk and independent checks (05 §3.1)
 - Señales: boundary y validation. Sin estado nuevo.
@@ -30,6 +30,8 @@ La tarea de BUG-001 (PR #16) cambia las líneas de al lado en `src/cli.mjs`. La 
 - Propiedades generadas: ninguna. La comprobación la hace `isDirectory` de Node, sin algoritmo propio.
 - Reintentos, cancelación, secuencias y dinero: no aplican; la orden termina antes de escribir y ningún cálculo cambia.
 - Candidato de frontera (P3, fuzzing): no aplica. No se transforma ningún dato y no hay un ejecutable libFuzzer en el proyecto.
+
+- Revisión independiente: 9 casos en tres pasadas, sin contradicciones; los nueve están en `BUG-006.verify`.
 
 ## To consolidate at close
 - `docs/design-catalog.md`: una orden que lee un archivo de fuera comprueba también que no sea una carpeta.

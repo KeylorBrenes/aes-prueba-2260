@@ -1,0 +1,26 @@
+# Catálogo de diseño — Gastos
+
+La memoria de diseño del proyecto (10 §6). El orquestador la lee antes de cada nota y la actualiza en cada cierre.
+
+## Patterns in use (level 2)
+Ninguno: funciones directas.
+
+## Decided not to use
+| Pattern or abstraction | Reason | Signal that would make us reconsider | Since |
+|---|---|---|---|
+| Tabla o módulo de órdenes | El `switch` de `src/cli.mjs` basta | Órdenes con opciones propias | US-001 |
+| Librería de CSV | Un solo formato, y el proyecto no usa librerías | Otro separador, o registros de varias líneas | US-001 |
+| Normalizar la categoría al guardar | Se guarda como se escribió; solo se agrupa al sumar | Una orden que busque o cambie categorías | US-001 |
+
+## How level 1 is applied in this project
+- `src/cli.mjs` lee argumentos y archivos, imprime y convierte los errores en salida 1. La lógica vive en funciones puras de los otros módulos.
+- `src/gastos.mjs`: el archivo de datos, los importes y la suma por categoría. Los importes se suman en céntimos y solo se convierten al mostrar.
+- `src/csv.mjs`: la lectura y validación del CSV del banco. Recibe texto y no toca el disco.
+- Misma categoría: iguales tras `trim()`, `normalize('NFC')` y `toLowerCase()`, dentro de `porCategoria`. Es la única normalización de categoría.
+- Una orden que guarda varios gastos valida todo antes y escribe una sola vez.
+- Una orden que lee un archivo de fuera fija en su historia qué hace con otra codificación, con argumentos de más y con un archivo enorme. Una lista de tamaño libre se pasa como array, no con `...` (US-001, BUG-001 y BUG-005).
+
+## Level-1 rules covered by CI
+| Rule | Tool and configuration |
+|---|---|
+| Ninguna todavía | — |

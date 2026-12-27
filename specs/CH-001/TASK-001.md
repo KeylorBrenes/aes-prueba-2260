@@ -52,7 +52,7 @@ Sin dependencias. No se tocan rutas protegidas.
 
 ### Level 1 where it is not obvious
 - `columnas` es pura: recibe textos ya convertidos con `enTexto`, devuelve un array de líneas y no imprime.
-- `ancho` recorre los grafemas con `Intl.Segmenter`: 2 si el grafema cumple `/\p{Emoji_Presentation}|\uFE0F/u`, 1 en otro caso. No normaliza: NFC y NFD ya dan un grafema.
+- `ancho` recorre los grafemas con `Intl.Segmenter`: 2 si el grafema cumple `/\p{Emoji_Presentation}|\uFE0F/u`, 1 en otro caso. No normaliza: NFC y NFD ya dan un grafema. El `Intl.Segmenter` es una constante del módulo: crear uno por texto triplica el tiempo (medido con 200 000 gastos: 10 s contra 3,5 s).
 - El ancho de cada columna es el máximo de sus textos, calculado con `reduce`. No se pasa la lista a `Math.max(...)`: con más de 100 000 gastos falla (catálogo, BUG-005), y hoy `lista` funciona con ese tamaño.
 - Entre columnas, dos espacios. Cada línea termina con `trimEnd()`, para que la última columna no deje relleno.
 - `columnas([], n)` devuelve `[]`: `lista` sin gastos sigue sin escribir nada.
@@ -98,7 +98,7 @@ bash ci/run-verify.sh green . specs/CH-001/*.verify specs/US-001/*.verify
 `specs/US-001/AC-01.verify`, `AC-02.verify` y `AC-03.verify`: siguen en verde sin cambios.
 
 ## Budget
-- **Production budget:** 15 (`columnas.mjs` 11, `cli.mjs` 4)
+- **Production budget:** 20 (`columnas.mjs` 14, `cli.mjs` 6)
 - **Test budget:** 40
 
 ## Commit plan

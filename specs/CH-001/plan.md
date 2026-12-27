@@ -22,7 +22,7 @@ El importe no cambia de formato (`1234,56`). La fecha es texto libre.
 ## Tasks (3 at most, 04 §3)
 | ID | Result | Criteria it turns green | Depends on (04 §5) | Production budget | Surface | Agent |
 |---|---|---|---|---|---|---|
-| TASK-001 | `resumen` y `lista` alineados | AC-01, AC-02, AC-03 | none | 15 | `TASK-001.scope` | programmer |
+| TASK-001 | `resumen` y `lista` alineados | AC-01, AC-02, AC-03 | none | 20 | `TASK-001.scope` | programmer |
 
 **Criteria that verify the harness:** ninguno.
 

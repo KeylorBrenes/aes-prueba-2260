@@ -12,7 +12,8 @@ function ejecutar() {
   switch (orden) {
     case 'agregar': {
       const [importe, categoria, fecha = new Date().toISOString().slice(0, 10)] = datos;
-      if (!importe || !categoria) throw new Error('Uso: gastos agregar <importe> <categoría> [aaaa-mm-dd]');
+      if (!importe || categoria === undefined) throw new Error('Uso: gastos agregar <importe> <categoría> [aaaa-mm-dd]');
+      if (!categoria.trim()) throw new Error('Falta la categoría');
       agregar(archivo, { importe: aCentimos(importe), categoria, fecha });
       console.log(`Guardado: ${enTexto(aCentimos(importe))} en ${categoria}`);
       break;

@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# US-001 AC-01: resumen suma por categoría, de mayor a menor, y da el total
+node --input-type=module <<'JS'
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+const cli = resolve('src/cli.mjs');
+const dir = mkdtempSync(join(tmpdir(), 'us001-ac01-'));
+process.on('exit', () => rmSync(dir, { recursive: true, force: true }));
+const datos = join(dir, 'gastos.json');
+
+function comprobar(caso, gastos, lineas) {
+  writeFileSync(datos, JSON.stringify(gastos.map(([categoria, importe]) => ({ fecha: '2026-12-01', importe, categoria }))));
+  const antes = readFileSync(datos);
+  const r = spawnSync(process.execPath, [cli, 'resumen'], { cwd: dir, env: { ...process.env, GASTOS_ARCHIVO: datos }, encoding: 'utf8' });
+  assert.deepEqual([r.status, r.stderr, r.stdout], [0, '', `${lineas.join('\n')}\n`], caso);
+  assert.deepEqual(readFileSync(datos), antes, `${caso}: resumen no escribe`);
+}
+
+comprobar('mayúsculas distintas, primera forma escrita', [['Ocio', 500], ['Comida', 10], ['comida', 20], ['Transporte', 1000]],
+  ['Transporte  10,00', 'Ocio  5,00', 'Comida  0,30', 'Total  15,30']);
+
+// @adversarial: espacios, NFC, tildes que distinguen, cero y empate
+comprobar('tildes y normalización', [['Ocio', 5], ['  Café ', 500], ['cafe', 700], ['CAFE\u0301', 200], ['Cero', 0]],
+  ['Café  7,00', 'cafe  7,00', 'Ocio  0,05', 'Cero  0,00', 'Total  14,05']);
+// @adversarial: el empate va por aparición y el orden es numérico
+comprobar('empate', [['Zeta', 900], ['Alfa', 400], ['Beta', 1000], ['Alfa', 500]],
+  ['Beta  10,00', 'Zeta  9,00', 'Alfa  9,00', 'Total  28,00']);
+// @adversarial: nombres numéricos o de propiedades de objeto
+comprobar('nombres especiales', ['zumo', '2024', '7', 'constructor', '__proto__'].map((c) => [c, 100]),
+  ['zumo  1,00', '2024  1,00', '7  1,00', 'constructor  1,00', '__proto__  1,00', 'Total  5,00']);
+// @adversarial: la etiqueta conserva los puntos de código de la primera forma
+comprobar('primera forma descompuesta', [['  CAFE\u0301 ', 100], ['caf\u00e9', 200]], ['CAFE\u0301  3,00', 'Total  3,00']);
+
+// Propiedad: cada línea suma su categoría, el orden es no creciente y el total es la suma de todo.
+const grupos = [['Comida', 'comida', 'COMIDA', ' Comida '], ['Ocio', 'ocio'], ['Café', 'CAFÉ', 'cafe\u0301'], ['cafe', 'Cafe']];
+const enTexto = (c) => `${Math.floor(c / 100)},${String(c % 100).padStart(2, '0')}`;
+for (let semilla = 1; semilla <= 8; semilla += 1) {
+  let x = semilla;
+  const azar = (n) => { x = (x * 48271) % 2147483647; return x % n; };
+  const gastos = [];
+  const sumas = new Map();
+  for (let i = 0; i < 3 + azar(20); i += 1) {
+    const grupo = azar(grupos.length);
+    const forma = grupos[grupo][azar(grupos[grupo].length)];
+    const importe = azar(azar(2) ? 100000 : 3);
+    gastos.push([forma, importe]);
+    if (!sumas.has(grupo)) sumas.set(grupo, { nombre: forma.trim(), suma: 0 });
+    sumas.get(grupo).suma += importe;
+  }
+  const orden = [...sumas.values()].sort((a, b) => b.suma - a.suma);
+  const total = gastos.reduce((s, [, importe]) => s + importe, 0);
+  comprobar(`semilla ${semilla}`, gastos, [...orden.map((g) => `${g.nombre}  ${enTexto(g.suma)}`), `Total  ${enTexto(total)}`]);
+}
+JS

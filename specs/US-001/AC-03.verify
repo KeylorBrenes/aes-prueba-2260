@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# US-001 AC-03: importar un archivo correcto guarda todos los gastos, que cuentan en resumen
+node --input-type=module <<'JS'
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+const cli = resolve('src/cli.mjs');
+const dir = mkdtempSync(join(tmpdir(), 'us001-ac03-'));
+process.on('exit', () => rmSync(dir, { recursive: true, force: true }));
+const datos = join(dir, 'gastos.json');
+const cabecera = 'fecha,concepto,importe,categoria';
+
+function gastos(...args) {
+  return spawnSync(process.execPath, [cli, ...args], { cwd: dir, env: { ...process.env, GASTOS_ARCHIVO: datos }, encoding: 'utf8' });
+}
+function importar(csv, salida) {
+  writeFileSync(join(dir, 'banco.csv'), csv);
+  const r = gastos('importar', 'banco.csv');
+  assert.deepEqual([r.status, r.stderr, r.stdout], [0, '', `${salida}\n`], JSON.stringify(csv));
+}
+const guardados = () => JSON.parse(readFileSync(datos, 'utf8'));
+const gasto = (fecha, concepto, importe, categoria) => ({ fecha, concepto, importe, categoria });
+
+const previo = { fecha: '2026-11-30', importe: 300, categoria: 'comida' };
+writeFileSync(datos, JSON.stringify([previo]));
+importar(`${cabecera}\n2026-12-01,"Pan, leche, huevos",12.50,Comida\n2026-12-02,Bus,1.20,Transporte\n`, 'Importados: 2 gastos');
+assert.deepEqual(guardados(), [previo, gasto('2026-12-01', 'Pan, leche, huevos', 1250, 'Comida'), gasto('2026-12-02', 'Bus', 120, 'Transporte')]);
+const r = gastos('resumen');
+assert.deepEqual([r.status, r.stdout], [0, 'comida  15,50\nTransporte  1,20\nTotal  16,70\n']);
+
+// @adversarial: BOM, CRLF, comillas dobladas, espacios, línea en blanco, concepto vacío; dos veces guarda dos veces
+writeFileSync(datos, JSON.stringify([previo]));
+const variado = ['\uFEFF' + cabecera, '2028-02-29,"Pan, ""leche""",12.5," Comida "', '', ' 2026-12-01 ,,0,Ocio', '"2026-12-02",x,"0.05",Ocio', ''].join('\r\n');
+const nuevos = [gasto('2028-02-29', 'Pan, "leche"', 1250, 'Comida'), gasto('2026-12-01', '', 0, 'Ocio'), gasto('2026-12-02', 'x', 5, 'Ocio')];
+importar(variado, 'Importados: 3 gastos');
+importar(variado, 'Importados: 3 gastos');
+assert.deepEqual(guardados(), [previo, ...nuevos, ...nuevos]);
+
+// @adversarial: solo la cabecera importa 0; singular para 1; última línea sin salto
+writeFileSync(datos, JSON.stringify([previo]));
+importar(`${cabecera}\n`, 'Importados: 0 gastos');
+assert.deepEqual(guardados(), [previo]);
+importar(`${cabecera}\n2026-12-01,Pan,1,Comida`, 'Importados: 1 gasto');
+assert.deepEqual(guardados(), [previo, gasto('2026-12-01', 'Pan', 100, 'Comida')]);
+
+// @adversarial: céntimos exactos; D-15: "12,50" entre comillas se acepta
+writeFileSync(datos, '[]');
+importar([cabecera, ...['0.29', '1.15', '19.99', '"12,50"'].map((i) => `2026-12-01,x,${i},Comida`)].join('\n'), 'Importados: 4 gastos');
+assert.deepEqual(guardados().map((g) => g.importe), [29, 115, 1999, 1250]);
+
+// @adversarial: el archivo de datos todavía no existe
+rmSync(datos);
+importar(`${cabecera}\n2026-12-01,Pan,1,Comida\n`, 'Importados: 1 gasto');
+assert.deepEqual(guardados(), [gasto('2026-12-01', 'Pan', 100, 'Comida')]);
+JS

@@ -47,6 +47,7 @@ Ninguna abierta.
 - **Suma (AC-01):** para cualquier lista de gastos, la suma de las líneas es el total y el total es la suma de los importes; el orden es no creciente. Generador: listas de importes enteros y categorías con mayúsculas variadas. Oráculo: suma directa en céntimos. Contraejemplo mínimo: `Comida 0,10` + `comida 0,20` da `0,30` en una línea.
 - **Importación (AC-03, AC-04):** todo o nada: tras importar, los gastos son los anteriores más las N filas, o exactamente los anteriores. Contraejemplo mínimo: una fila buena seguida de una mala guarda la primera.
 - **CSV:** ida y vuelta: escribir campos entre comillas (con `"` doblada) y leerlos da los mismos campos sin espacios alrededor. Oráculo: los campos generados.
+- Revisión independiente: 19 casos en tres pasadas (`.aes/items/US-001/adversarial/cases.json`). Resolución: la comilla suelta es fila mala (D-13); la cabecera entre comillas, error en la fila 1 (D-14); el importe `"12,50"` se acepta (D-15), así que ese ejemplo del caso de filas inválidas se descarta. El resto se mantiene.
 - Propiedades que se conservan, aparte del RED: `agregar` y `lista` no cambian (`node --test`).
 - Secuencias y reintentos: importar dos veces guarda dos veces (D-03). No hay cancelación ni concurrencia en el alcance.
 - Candidato de frontera (P3): la lectura del CSV es una transformación local pura, pero no aplica libFuzzer: es JavaScript sin binario instrumentado y el proyecto no admite librerías. Lo sustituye la prueba de propiedad de ida y vuelta de TASK-002. El verificador confirma la decisión.

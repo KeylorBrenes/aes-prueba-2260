@@ -1,2 +1,2 @@
-# The container images CI uses
+# The container images CI uses, by the name the project uses
 public.ecr.aws/docker/library/postgres:19-alpine

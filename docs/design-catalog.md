@@ -18,6 +18,7 @@ Ninguno: funciones directas.
 - `src/columnas.mjs`: filas de textos a líneas alineadas. Recibe los importes ya en texto y no imprime. El ancho visible lo mide `string-width`, la única librería del proyecto; `length`, `padStart` y `padEnd` no sirven con emojis ni tildes combinadas (CH-001).
 - `src/csv.mjs`: la lectura y validación del CSV del banco. Recibe texto y no toca el disco.
 - Misma categoría: iguales tras `trim()`, `normalize('NFC')` y `toLowerCase()`, dentro de `porCategoria`. Es la única normalización de categoría.
+- Categoría en blanco: la que `trim()` deja vacía. `agregar` e `importar` la rechazan con el mismo texto, `Falta la categoría`. En `agregar`, el mensaje de uso queda para el argumento que falta (`undefined`), no para `''` (BUG-003).
 - Una orden que guarda varios gastos valida todo antes y escribe una sola vez.
 - Una orden que lee un archivo de fuera fija en su historia qué hace con otra codificación, con argumentos de más y con un archivo enorme. Una lista de tamaño libre se pasa como array, no con `...` (US-001, BUG-001 y BUG-005).
 - Los bytes de un archivo de fuera se comprueban con `isUtf8` (`node:buffer`) antes de convertirlos en texto. No se busca `\uFFFD` en el texto: un archivo válido puede traerlo (BUG-001).

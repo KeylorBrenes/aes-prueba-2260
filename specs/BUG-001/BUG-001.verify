@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# BUG-001: importar rechaza (a) lo que no es UTF-8 y (b) más de un archivo, sin guardar nada
+node --input-type=module <<'JS'
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+const cli = resolve('src/cli.mjs');
+const dir = mkdtempSync(join(tmpdir(), 'bug001-'));
+process.on('exit', () => rmSync(dir, { recursive: true, force: true }));
+const datos = join(dir, 'gastos.json');
+// Formato propio: cualquier reescritura de los datos se nota
+const previos = '[ {"fecha":"2026-11-30","importe":300,"categoria":"comida"} ]\n\n';
+const cabecera = 'fecha,concepto,importe,categoria\n';
+const fila = '2026-12-01,Pan,1.00,Ocio\n';
+
+const escribir = (nombre, ...trozos) => writeFileSync(join(dir, nombre), Buffer.concat(trozos.map((t) => Buffer.from(t))));
+const importar = (...args) => spawnSync(process.execPath, [cli, 'importar', ...args], { cwd: dir, env: { ...process.env, GASTOS_ARCHIVO: datos }, encoding: 'utf8' });
+
+// Con datos previos (quedan byte a byte) y sin ellos (el archivo no se crea)
+function rechaza(args, mensaje) {
+  for (const con of [true, false]) {
+    rmSync(datos, { force: true });
+    if (con) writeFileSync(datos, previos);
+    const r = importar(...args);
+    const queda = existsSync(datos) ? readFileSync(datos, 'utf8') : null;
+    assert.deepEqual(
+      { salida: r.status, stdout: r.stdout, stderr: r.stderr, datos: queda },
+      { salida: 1, stdout: '', stderr: `${mensaje}\n`, datos: con ? previos : null },
+    );
+  }
+}
+
+let fallos = 0;
+function parte(titulo, casos) {
+  const malos = [];
+  for (const [nombre, comprobar] of casos) {
+    try { comprobar(); } catch (e) { malos.push([nombre, e]); }
+  }
+  console.log(`${titulo}: ${malos.length ? 'FALLA' : 'OK'} (${malos.length} de ${casos.length} casos fallan)`);
+  for (const [nombre, e] of malos.slice(0, 3)) console.log(`  ${nombre}: ${JSON.stringify(e.actual) ?? e.message}`);
+  if (malos.length > 3) console.log(`  y además: ${malos.slice(3).map(([n]) => n).join('; ')}`);
+  fallos += malos.length;
+}
+
+escribir('a.csv', cabecera, fila);
+escribir('latin1.csv', cabecera, '2026-12-01,Caf', [0xe9], ',1.00,Ocio\n');
+
+// Lo que ya funciona y debe seguir así (BOM, fila mala y archivo inexistente: US-001)
+function importa(trozos, conceptos) {
+  rmSync(datos, { force: true });
+  escribir('bueno.csv', ...trozos);
+  const r = importar('bueno.csv');
+  assert.deepEqual([r.status, r.stderr, r.stdout], [0, '', `Importados: ${conceptos.length} gastos\n`]);
+  assert.deepEqual(JSON.parse(readFileSync(datos, 'utf8')).map((g) => g.concepto), conceptos);
+}
+const filas = (conceptos) => conceptos.map((c) => `2026-12-01,${c},1.00,Ocio\n`).join('');
+const validos = ['Café año 🍕', 'raro \uFFFD', 'CafÃ©', '\uD7FF\uE000\u{10FFFF}'];
+// El C3 de la «é» queda en el byte 65535 y el A9 en el 65536
+const relleno = filas(Array(2000).fill('Pan'));
+const hueco = 65535 - Buffer.byteLength(`${cabecera}${relleno}2026-12-01,`);
+const largo = [...Array(2000).fill('Pan'), `${'x'.repeat(hueco)}é`, 'fin'];
+parte('Conservado', [
+  ['UTF-8 válido, también U+FFFD', () => importa([cabecera, filas(validos)], validos)],
+  ['UTF-8 válido con BOM', () => importa(['\uFEFF', cabecera, filas(validos)], validos)],
+  ['carácter partido en 64 KiB', () => importa([cabecera, filas(largo)], largo)],
+  ['primer argumento vacío', () => rechaza(['', 'a.csv'], 'Uso: gastos importar <archivo.csv>')],
+]);
+
+// (a) secuencias inválidas escritas a mano
+const noUtf8 = (nombre, ...trozos) => [nombre, () => {
+  escribir('mal.csv', ...trozos);
+  rechaza(['./mal.csv'], 'El archivo no está en UTF-8: ./mal.csv');
+}];
+const enConcepto = (nombre, bytes) => noUtf8(nombre, cabecera, '2026-12-01,a', bytes, 'b,1.00,Ocio\n', fila);
+parte('(a) no UTF-8', [
+  noUtf8('Caf\\xE9 (Latin-1)', readFileSync(join(dir, 'latin1.csv'))),
+  noUtf8('C3 al final', cabecera, '2026-12-01,a,1.00,Ocio', [0xc3]),
+  enConcepto('C0 AF', [0xc0, 0xaf]),
+  enConcepto('ED A0 80', [0xed, 0xa0, 0x80]),
+  enConcepto('F4 90 80 80', [0xf4, 0x90, 0x80, 0x80]),
+  enConcepto('F5 80 80 80', [0xf5, 0x80, 0x80, 0x80]),
+  enConcepto('E2 82 cortada', [0xe2, 0x82]),
+  noUtf8('UTF-16LE con BOM', [0xff, 0xfe], Buffer.from(cabecera + fila, 'utf16le')),
+  noUtf8('80 en la cabecera', [0x80], cabecera, fila),
+  noUtf8('U+FFFD válido y E9', cabecera, filas(['\uFFFD']), '2026-12-01,', [0xe9], ',1,Ocio\n'),
+  noUtf8('antes que la cabecera y las filas', 'fecha,concepto,importe\n2026-12-01,a,abc,Ocio\n', [0xe9]),
+  noUtf8('antes que una fila mala', cabecera, fila, '2026-12-01,a,abc,Ocio\n', [0xe9]),
+]);
+
+// (b) más de un archivo
+parte('(b) más de un archivo', [
+  ['a.csv', 'a.csv'], ['a.csv', 'no.csv'], ['no1.csv', 'no2.csv'], ['a.csv', 'a.csv', 'a.csv'],
+  ['latin1.csv', 'a.csv'], ['a.csv', ''],
+].map((args) => [JSON.stringify(args), () => rechaza(args, 'Uso: gastos importar <archivo.csv>')]));
+
+process.exitCode = fallos ? 1 : 0;
+JS

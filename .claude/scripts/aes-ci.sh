@@ -5,6 +5,8 @@
 # that one included, so it never ended on a task PR. This one waits for the rest.
 #
 # It watches the PR's current head: if a new commit arrives while it waits, it starts over on that one.
+# On a task PR it also starts the local second review (aes-ocr.sh review), so it runs while CI does and the
+# verifier finds it done (2.26.0). Its result is the verifier's to read: nothing here waits for it.
 # At the end it prints the head commit and the link of each check, which the verifier's delegation needs.
 #
 # Usage: bash .claude/scripts/aes-ci.sh <PR number> [--once|--merged] [--label <name>] [--interval <s>] [--timeout <min>]
@@ -87,7 +89,7 @@ if [[ -n "$label" ]]; then
   labelled=$(date +%s)
 fi
 
-last=""; said=""
+last=""; said=""; reviewing=""
 while :; do
   if ! info=$(gh api "repos/$slug/pulls/$pr" --jq '"\(.head.sha) \(.mergeable) \(.head.ref) \(.base.ref) \(.state) \(.merged)"' 2>&1); then echo "✗ PR #$pr: $info" >&2; exit 2; fi
   read -r sha mergeable head base state is_merged <<< "$info"
@@ -105,6 +107,10 @@ while :; do
     git -C "$root" merge-tree --write-tree --name-only --no-messages "origin/$base" "origin/$head" 2>/dev/null | tail -n +2 | sed '/^$/d; s/^/  /'
     echo "  bash .claude/scripts/aes-sync.sh $head   (it keeps both sides' rows in the usual lists; the rest goes to its owner)"
     exit 4
+  fi
+  if (( ! once && ! merged )) && [[ $head == task/* && $reviewing != "$sha" && "$(git -C "$root" rev-parse -q --verify "refs/heads/$head")" == "$sha" ]]; then
+    reviewing=$sha; own=(); command -v setsid >/dev/null && own=(setsid)   # it outlives this command
+    ( cd "$root" && nohup "${own[@]}" bash .claude/scripts/aes-ocr.sh review --branch "$head" >/dev/null 2>&1 </dev/null & )
   fi
   [[ "$sha" != "$last" && -n "$last" ]] && echo "New commit on #$pr (${sha:0:7}): starting over."
   last=$sha

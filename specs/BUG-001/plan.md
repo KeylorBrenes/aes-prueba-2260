@@ -29,6 +29,7 @@ La tarea de CH-001 (PR #13) también cambia `src/cli.mjs`, en los `case` de `lis
 - **Rechazo:** para todo contenido con una secuencia UTF-8 inválida, la orden da el mensaje, salida 1, y los datos quedan byte a byte. Generador: un CSV correcto en el que se inserta, en posiciones distintas, una secuencia inválida escrita a mano (`E9` suelto, `C3` al final, `C0 AF`, `ED A0 80`, `F4 90 80 80`, `FF FE`). Oráculo: la lista escrita a mano, no un decodificador. Contraejemplo mínimo: `Caf\xe9`.
 - **Conservación:** todo CSV correcto en UTF-8 se importa como hoy, también con BOM, emojis y U+FFFD válido. Contraejemplo de una solución errónea: buscar `\uFFFD` en el texto rechaza ese último.
 - Lo que ya funciona (sin archivo, archivo que no existe, filas malas, BOM) lo comprueba la regresión de US-001.
+- Revisión independiente: 12 casos en tres pasadas, sin contradicciones. Diez están en `BUG-001.verify` y dos (errores previos; añadir a los datos y singular) ya los cubre la regresión de US-001.
 - Reintentos, cancelación, secuencias y dinero: no aplican; la orden termina antes de escribir y ningún cálculo cambia.
 - Candidato de frontera (P3, fuzzing): no aplica. La validación la hace `isUtf8` de Node, no código propio, y no hay un ejecutable libFuzzer en el proyecto.
 

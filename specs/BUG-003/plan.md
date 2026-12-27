@@ -7,7 +7,7 @@
 | Caso de `agregar` | stderr | Salida | Archivo de datos |
 |---|---|---|---|
 | La categoría se indica, pero está vacía o solo tiene espacios en blanco | `Falta la categoría` | 1 | no se toca |
-| Falta el argumento de la categoría, o el importe falta o está vacío | `Uso: gastos agregar <importe> <categoría> [aaaa-mm-dd]` (como hoy) | 1 | no se toca |
+| Falta el argumento de la categoría, o el importe está vacío y la categoría es válida | `Uso: gastos agregar <importe> <categoría> [aaaa-mm-dd]` (como hoy) | 1 | no se toca |
 
 En el primer caso, stdout queda vacío y el mensaje es la única línea de stderr. Espacios en blanco: los que quita `trim()`. Una categoría válida se guarda como se escribió. Lo demás no cambia.
 
@@ -31,6 +31,7 @@ La tarea de BUG-006 (PR #21, abierta) también cambia `src/cli.mjs`, pero en el 
 - Propiedades generadas: ninguna. La regla es un `trim()` de la plataforma, sin algoritmo propio, y sus clases de entrada se enumeran.
 - Reintentos, cancelación, secuencias y dinero: no aplican; la orden termina antes de escribir y ningún cálculo cambia.
 - Candidato de frontera (P3, fuzzing): no aplica. No se transforma ningún dato y no hay un ejecutable libFuzzer en el proyecto.
+- Revisión independiente: 14 casos en tres pasadas, integrados en `BUG-003.verify`. Se excluyen los de importe vacío con categoría en blanco, que quedan fuera de alcance (D-07).
 
 ## To consolidate at close
 - `docs/design-catalog.md`: `agregar` e `importar` rechazan una categoría en blanco con el mismo texto, `Falta la categoría`.

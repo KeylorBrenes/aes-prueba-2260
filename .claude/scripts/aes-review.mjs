@@ -30,12 +30,11 @@ function take(lock) {
   const limit = (timeout() + 2) * 60000;
   const started = Date.now();
   const alive = () => {
-    try {
+    try { // no review lasts this long: after a restart, its pid can be another program's
+      if (Date.now() - statSync(lock).mtimeMs > limit) return false;
       const pid = Number(readFileSync(join(lock, 'pid'), 'utf8'));
       try { process.kill(pid, 0); return true; } catch (error) { return error.code === 'EPERM'; }
-    } catch { // no pid yet, or a lock from before 2.26.0
-      try { return Date.now() - statSync(lock).mtimeMs < limit; } catch { return true; }
-    }
+    } catch { return true; } // no pid yet (or a lock from before 2.26.0), or just released
   };
   for (let told = false; ; ) {
     try { mkdirSync(lock); writeFileSync(join(lock, 'pid'), String(process.pid)); return; }

@@ -119,7 +119,8 @@ while :; do
   # The job checks red (2.22.0): CI is red whatever the second review still says, so it is known now, not when
   # the review ends. Only that job: it has no dependencies, so its newest run always exists, and an older red
   # of the same commit (a label re-runs CI) cannot be mistaken for this run's.
-  if grep -q $'^red\tchecks\t' <<< "$out"; then
+  # Except while the job seen decides (2.26.0): checks waits for it, so the newest one is still the earlier run's.
+  if grep -q $'^red\tchecks\t' <<< "$out" && ! grep -q $'^running\tseen\t' <<< "$out"; then
     echo "#$pr on ${sha:0:7} ($sha):"
     awk -F'\t' '{ printf "  %-4s %s  %s\n", ($1 == "ok" ? "ok" : ($1 == "red" ? "RED" : "...")), $2, $3 }' <<< "$out"
     echo "CI red: the job checks failed (the rest may still be running; it does not change that)."; exit 1

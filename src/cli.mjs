@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync } from 'node:fs';
+import { columnas } from './columnas.mjs';
 import { gastosDeCsv } from './csv.mjs';
 import { aCentimos, agregar, enTexto, leer, porCategoria } from './gastos.mjs';
 
@@ -16,7 +17,7 @@ function ejecutar() {
       break;
     }
     case 'lista':
-      for (const g of leer(archivo)) console.log(`${g.fecha}  ${enTexto(g.importe)}  ${g.categoria}`);
+      for (const linea of columnas(leer(archivo).map((g) => [g.fecha, enTexto(g.importe), g.categoria]), 1)) console.log(linea);
       break;
     case 'resumen': {
       const lineas = porCategoria(leer(archivo));
@@ -24,8 +25,8 @@ function ejecutar() {
         console.log('No hay gastos');
         break;
       }
-      for (const l of lineas) console.log(`${l.categoria}  ${enTexto(l.importe)}`);
-      console.log(`Total  ${enTexto(lineas.reduce((suma, l) => suma + l.importe, 0))}`);
+      const total = { categoria: 'Total', importe: lineas.reduce((suma, l) => suma + l.importe, 0) };
+      for (const linea of columnas([...lineas, total].map((l) => [l.categoria, enTexto(l.importe)]), 1)) console.log(linea);
       break;
     }
     case 'importar': {
